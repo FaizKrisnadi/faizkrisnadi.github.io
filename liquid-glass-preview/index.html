@@ -532,7 +532,7 @@
       { url: 'resources.html', title: 'Resources' }
     ];
     const cache = new Map(); let indexBuilt = false, INDEX = [];
-    async function fetchPage(u){ if(cache.has(u)) return cache.get(u); const r=await fetch(u); const t=await r.text(); cache.set(u,t); return t; }
+    async function fetchPage(u){ if(cache.has(u)) return cache.get(u); const r=await fetch(u); if(!r.ok) throw new Error(`HTTP ${r.status}`); const t=await r.text(); cache.set(u,t); return t; }
     const buildDoc = html => new DOMParser().parseFromString(html,'text/html');
     function extract(doc){
       const title=(doc.querySelector('title')?.textContent||'').trim();
@@ -566,10 +566,18 @@
       INDEX=pages.filter(x=>x.status==='fulfilled').map(x=>x.value); indexBuilt=true;
     }
     const normalizeForHilite=s=>(s||'').toLowerCase();
-    function hilite(text,q){
+    function appendHighlighted(parent,text,q){
       const terms=normalizeForHilite(q).split(/\s+/).filter(Boolean).sort((a,b)=>b.length-a.length);
-      let out=text; for(const t of terms){ const re=new RegExp('('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'); out=out.replace(re,'<mark>$1</mark>'); }
-      return out;
+      if(!terms.length){ parent.appendChild(document.createTextNode(text)); return; }
+      const re=new RegExp('('+terms.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','ig');
+      let lastIndex=0;
+      for(const match of text.matchAll(re)){
+        const start=match.index??0;
+        if(start>lastIndex) parent.appendChild(document.createTextNode(text.slice(lastIndex,start)));
+        const mark=document.createElement('mark'); mark.textContent=match[0]; parent.appendChild(mark);
+        lastIndex=start+match[0].length;
+      }
+      if(lastIndex<text.length) parent.appendChild(document.createTextNode(text.slice(lastIndex)));
     }
     function search(q){
       if(!q) return INDEX.slice(0,8).map(r=>({rec:r,sc:0}));
@@ -583,11 +591,22 @@
     const results=document.getElementById('results');
 
     function openSearch(){ overlay.style.display='block'; overlay.setAttribute('aria-hidden','false'); setTimeout(()=>input.focus(),10); if(!indexBuilt) buildIndex().then(()=>render(input.value)); else render(input.value); }
-    function closeSearch(){ overlay.style.display='none'; overlay.setAttribute('aria-hidden','true'); input.value=''; results.innerHTML=''; }
+    function closeSearch(){ overlay.style.display='none'; overlay.setAttribute('aria-hidden','true'); input.value=''; results.replaceChildren(); }
     function render(q){
       const hits=search(q);
-      if(!hits.length){ results.innerHTML = q ? `<div class="nores">No results for “${q.replace(/[<>&]/g,'')}”.</div>` : `<div class="nores">Start typing to search pages.</div>`; return; }
-      results.innerHTML = hits.map(({rec})=>`<a class="result" href="${rec.url}"><strong>${hilite(rec.title||'Untitled',q)}</strong><small>${hilite(snippet(rec,q),q)}</small></a>`).join('');
+      if(!hits.length){
+        const empty=document.createElement('div'); empty.className='nores';
+        empty.textContent = q ? `No results for “${q}”.` : 'Start typing to search pages.';
+        results.replaceChildren(empty); return;
+      }
+      const frag=document.createDocumentFragment();
+      for(const {rec} of hits){
+        const link=document.createElement('a'); link.className='result'; link.href=rec.url;
+        const strong=document.createElement('strong'); appendHighlighted(strong, rec.title||'Untitled', q);
+        const small=document.createElement('small'); appendHighlighted(small, snippet(rec,q), q);
+        link.append(strong, small); frag.appendChild(link);
+      }
+      results.replaceChildren(frag);
     }
     openBtn.addEventListener('click',openSearch);
     closeBtn.addEventListener('click',closeSearch);

@@ -192,6 +192,9 @@
 @media(max-width:620px){.home-intro .portrait{justify-self:center;margin-left:0;margin-right:0}}
 .story-lead{display:flex;flex-direction:column;gap:24px}.story-lead .story-opening{max-width:760px}.story-lead .community-art{align-self:center}
 
+.news-scroll{background:#e9ebe3;padding:20px 24px;border:1px solid #d9ded5}
+@media(max-width:620px){.news-scroll{padding:16px 18px}}
+
 
 /* Upright lamp beside an indented reading note. */
 .home-bottom{padding-top:100px;padding-bottom:80px}
@@ -201,4 +204,4 @@
 
 .feature-copy p{font-family:var(--serif);font-size:25px;line-height:1.48;margin-bottom:24px}
 .feature-copy .text-link{font-size:13px}
-@media(max-width:620px){.home-bottom{padding-top:76px;padding-bottom:56px}.home-bottom .margin-note{padding:32px 0 0 65px}.feature-lamp{width:560px;height:auto;left:-8px;top:0}.feature-copy{padding:15px 0 8px 18px}.feature-copy p{font-size:22px;line-height:1.48;margin-bottom:20px}}
+@media(max-width:620px){.home-bottom{padding-top:76px;padding-bottom:56px}.home-bottom .margin-note{padding:32px 0 0 65px}.feature-lamp{width:560px;max-width:100%;height:auto;left:0;top:0}.feature-copy{padding:15px 0 8px 18px}.feature-copy p{font-size:22px;line-height:1.48;margin-bottom:20px}}
