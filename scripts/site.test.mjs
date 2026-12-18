@@ -117,9 +117,20 @@ function createHomeVideoHarness({homeHidden = false, docHidden = false, reducedM
     addEventListener: docEmitter.addEventListener,
   };
 
+  let ioCallback = null;
+  class MockIntersectionObserver {
+    constructor(cb) {
+      ioCallback = cb;
+    }
+    observe() {}
+  }
+
   const context = {
     document: documentObj,
-    window: {addEventListener: winEmitter.addEventListener},
+    window: {
+      addEventListener: winEmitter.addEventListener,
+      IntersectionObserver: MockIntersectionObserver,
+    },
     matchMedia: () => ({
       matches: reducedMotion,
       addEventListener: reducedMotionEmitter.addEventListener,
@@ -132,9 +143,7 @@ function createHomeVideoHarness({homeHidden = false, docHidden = false, reducedM
     cancelAnimationFrame(id) {
       rafQueue.delete(id);
     },
-    IntersectionObserver: class {
-      observe() {}
-    },
+    IntersectionObserver: MockIntersectionObserver,
   };
   context.globalThis = context;
 
@@ -147,6 +156,9 @@ function createHomeVideoHarness({homeHidden = false, docHidden = false, reducedM
     setDocHidden(value) {
       docHidden = value;
       docEmitter.dispatch('visibilitychange');
+    },
+    setInView(isIntersecting) {
+      if (ioCallback) ioCallback([{isIntersecting}]);
     },
     getPlayCalls: () => playCalls,
     getPauseCalls: () => pauseCalls,
@@ -222,6 +234,28 @@ describe('build output & assets', () => {
     assert.ok(aboutHtml.includes('LPDP (declined)'));
     assert.ok(read('news.html').includes('LPDP (declined)'));
   });
+
+  it('preserves the published CSIS paper title across source, generated pages, archive, and preview', () => {
+    const publishedTitle = 'Reindustrializing Indonesia: Lessons from China, Capital Intensity Paradox, and Labor-Market Realities';
+    const files = [
+      '_site-source/index.html',
+      'index.html',
+      'about.html',
+      'migunani.html',
+      'research.html',
+      'projects.html',
+      'cv.html',
+      'services.html',
+      'news.html',
+      'archive/research.html',
+      'liquid-glass-preview/research.html',
+    ];
+    for (const file of files) {
+      const html = read(file);
+      assert.ok(html.includes(publishedTitle), `Missing published CSIS paper title in ${file}`);
+      assert.doesNotMatch(html, /Re-industrialising Indonesia|Labour-Market Realities/, `Stale CSIS title in ${file}`);
+    }
+  });
 });
 
 describe('home-video.js #stitch-video and #stitch-canvas gating', () => {
@@ -261,6 +295,18 @@ describe('home-video.js #stitch-video and #stitch-canvas gating', () => {
     h.setDocHidden(true);
     assert.equal(h.stitchVideo.paused, true);
     assert.equal(h.getPendingRafCount(), 0);
+  });
+
+  it('stops canvas RAF loop when scrolled out of view and resumes when back in view', async () => {
+    const h = createHomeVideoHarness();
+    await flushPromises();
+    assert.equal(h.getPendingRafCount(), 1);
+
+    h.setInView(false);
+    assert.equal(h.getPendingRafCount(), 0);
+
+    h.setInView(true);
+    assert.equal(h.getPendingRafCount(), 1);
   });
 });
 
