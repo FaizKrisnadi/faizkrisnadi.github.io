@@ -1,0 +1,28 @@
+name: Site Build & Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JS syntax
+        run: |
+          node --check scripts/build-redesign.mjs
+          node --check _site-source/script.js
+          node --check _site-source/home-video.js
+          node --check assets/redesign/site.js
+          node --check assets/redesign/home-video.js
+      - name: Rebuild site and verify committed output is in sync
+        run: |
+          node scripts/build-redesign.mjs
+          git diff --exit-code
+      - name: Run site regression tests
+        run: node --test scripts/site.test.mjs

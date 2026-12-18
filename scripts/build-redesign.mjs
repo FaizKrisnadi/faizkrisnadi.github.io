@@ -48,6 +48,13 @@ const pages = [
   {file: 'news.html', page: 'news', title: 'News', description: 'Updates on Faiz Krisnadi’s research, publications, projects, and activities.'},
 ];
 
+function disableHiddenVideo(html, id) {
+  return html.replace(
+    new RegExp(`(<video id="${id}"[^>]*)(>)`),
+    (_, tag, end) => tag.replace(' autoplay', '').replace('preload="auto"', 'preload="none"') + end,
+  );
+}
+
 for (const page of pages) {
   let html = template.replace(/<title>[^<]*<\/title>/, `<title>Faiz Krisnadi — ${page.title}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${page.description}">`)
@@ -68,7 +75,8 @@ for (const page of pages) {
   const canonical = `https://faizkrisnadi.com/${page.file === 'index.html' ? '' : page.file}`;
   const metadata = `  <link rel="canonical" href="${canonical}">\n  <meta property="og:type" content="website">\n  <meta property="og:title" content="Faiz Krisnadi — ${page.title}">\n  <meta property="og:description" content="${page.description}">\n  <meta property="og:url" content="${canonical}">\n  <meta property="og:image" content="https://faizkrisnadi.com/assets/redesign/portrait-20261107.jpg">\n`;
   html = html.replace('</head>', `${metadata}</head>`);
-  if (page.page !== 'home') html = html.replace(/(<video id="landscape-video"[^>]*)(>)/, (_, tag, end) => tag.replace(' autoplay', '').replace('preload="auto"', 'preload="none"') + end);
+  if (page.page !== 'home') html = disableHiddenVideo(html, 'stitch-video');
+  if (page.page !== 'migunani') html = disableHiddenVideo(html, 'landscape-video');
   writeFileSync(resolve(root, page.file), html);
 }
 
